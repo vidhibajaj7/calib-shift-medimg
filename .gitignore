@@ -1,0 +1,19 @@
+# Environments
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Data & Checkpoints
+data/
+outputs/
+*.npz
+*.pt
+*.pth
+*.tar.gz
+
+# Config overrides
+.env
+
+*.egg-info/
+__pycache__/
