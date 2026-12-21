@@ -5,11 +5,23 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 from torch.utils.data import DataLoader, Subset
-from torchvision import transforms
+from torchvision import transforms, models
 from tqdm import tqdm
 import wilds
 
-from calibshift.models.backbones import get_resnet18_backbone
+
+def get_resnet18_model(num_classes: int = 2, pretrained: bool = True) -> nn.Module:
+    """Builds ResNet-18 with a 2-class linear head, compatible with all torchvision versions."""
+    try:
+        weights = models.ResNet18_Weights.DEFAULT if pretrained else None
+        model = models.resnet18(weights=weights)
+    except AttributeError:
+        # Fallback for older torchvision versions
+        model = models.resnet18(pretrained=pretrained)
+
+    in_features = model.fc.in_features
+    model.fc = nn.Linear(in_features, num_classes)
+    return model
 
 
 def set_seed(seed: int):
@@ -54,7 +66,7 @@ def get_slide_disjoint_train_val_indices(dataset, n_per_hospital: int = 15000, s
         sub_train_idx.extend(rng.choice(tr_pos, size=n_half, replace=False))
         sub_train_idx.extend(rng.choice(tr_neg, size=n_half, replace=False))
 
-        # Keep all patches from held-out ID slides (up to 5,000 per hospital for fast caching)
+        # Keep patches from held-out ID slides (up to 5,000 per hospital for fast caching)
         val_candidates = train_indices[val_mask]
         if len(val_candidates) > 5000:
             val_candidates = rng.choice(val_candidates, size=5000, replace=False)
@@ -99,15 +111,16 @@ def train_one_seed(seed: int, epochs: int, batch_size: int, data_dir: str):
     dataset = wilds.get_dataset(dataset="camelyon17", root_dir=data_dir, download=False)
     train_idx, id_disjoint_idx = get_slide_disjoint_train_val_indices(dataset, n_per_hospital=15000, seed=seed)
 
-    # Apply transform wrapper
     full_subset_train = Subset(dataset, train_idx)
     id_disjoint_subset = Subset(dataset, id_disjoint_idx)
 
     class TransformDataset(torch.utils.data.Dataset):
         def __init__(self, sub):
             self.sub = sub
+
         def __len__(self):
             return len(self.sub)
+
         def __getitem__(self, i):
             img, y, meta = self.sub[i]
             return transform(img), y, meta
@@ -123,7 +136,7 @@ def train_one_seed(seed: int, epochs: int, batch_size: int, data_dir: str):
     ood_val_loader = DataLoader(ood_val_data, batch_size=batch_size, shuffle=False, num_workers=2)
     ood_test_loader = DataLoader(ood_test_data, batch_size=batch_size, shuffle=False, num_workers=2)
 
-    model = get_resnet18_backbone(num_classes=2, pretrained=True).to(device)
+    model = get_resnet18_model(num_classes=2, pretrained=True).to(device)
     criterion = nn.CrossEntropyLoss()
     optimizer = optim.SGD(model.parameters(), lr=1e-3, momentum=0.9, weight_decay=1e-2)
     scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
@@ -156,7 +169,7 @@ def train_one_seed(seed: int, epochs: int, batch_size: int, data_dir: str):
     extract_and_save_logits(model, id_disjoint_loader, device, logits_dir / f"id_slide_disjoint_logits_seed{seed}.npz")
     extract_and_save_logits(model, ood_val_loader, device, logits_dir / f"ood_val_logits_seed{seed}.npz")
     extract_and_save_logits(model, ood_test_loader, device, logits_dir / f"ood_test_logits_seed{seed}.npz")
-    print(f"[OK] Seed {seed} checkpoints and all 4 split logits cached.")
+    print(f"[OK] Seed {seed} checkpoint and all 4 split logits cached successfully.")
 
 
 def main():

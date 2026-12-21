@@ -76,7 +76,9 @@ def compute_risk_coverage(
 
     coverages = k_array / float(n)
     risks = cum_errors / k_array
-    aurc = float(np.trapz(risks, coverages))
+    aurc = float(np.sum((risks[1:] + risks[:-1]) * np.diff(coverages)) / 2.0)
+
+
     return coverages, risks, aurc
 
 
