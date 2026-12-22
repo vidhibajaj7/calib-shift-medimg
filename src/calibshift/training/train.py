@@ -75,6 +75,20 @@ def get_slide_disjoint_train_val_indices(dataset, n_per_hospital: int = 15000, s
     return np.array(sub_train_idx), np.array(sub_id_slides_val_idx)
 
 
+# DEFINED AT MODULE LEVEL FOR WINDOWS PICKLE COMPATIBILITY
+class TransformDataset(torch.utils.data.Dataset):
+    def __init__(self, sub, transform):
+        self.sub = sub
+        self.transform = transform
+
+    def __len__(self):
+        return len(self.sub)
+
+    def __getitem__(self, i):
+        img, y, meta = self.sub[i]
+        return self.transform(img), y, meta
+
+
 @torch.no_grad()
 def extract_and_save_logits(model, loader, device, out_path: Path):
     model.eval()
@@ -114,19 +128,8 @@ def train_one_seed(seed: int, epochs: int, batch_size: int, data_dir: str):
     full_subset_train = Subset(dataset, train_idx)
     id_disjoint_subset = Subset(dataset, id_disjoint_idx)
 
-    class TransformDataset(torch.utils.data.Dataset):
-        def __init__(self, sub):
-            self.sub = sub
-
-        def __len__(self):
-            return len(self.sub)
-
-        def __getitem__(self, i):
-            img, y, meta = self.sub[i]
-            return transform(img), y, meta
-
-    train_loader = DataLoader(TransformDataset(full_subset_train), batch_size=batch_size, shuffle=True, num_workers=2)
-    id_disjoint_loader = DataLoader(TransformDataset(id_disjoint_subset), batch_size=batch_size, shuffle=False, num_workers=2)
+    train_loader = DataLoader(TransformDataset(full_subset_train, transform), batch_size=batch_size, shuffle=True, num_workers=2)
+    id_disjoint_loader = DataLoader(TransformDataset(id_disjoint_subset, transform), batch_size=batch_size, shuffle=False, num_workers=2)
 
     id_val_data = dataset.get_subset("id_val", transform=transform)
     ood_val_data = dataset.get_subset("val", transform=transform)
