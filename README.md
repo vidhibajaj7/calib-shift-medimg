@@ -162,7 +162,6 @@ Full machine-readable results are written to `outputs/metrics/full_study_results
 
 ## References
 
-*Please verify all details before submission.*
 
 * **Koh et al.** *WILDS: A Benchmark of in-the-Wild Distribution Shifts.* ICML 2021. <https://arxiv.org/abs/2012.07421>
 * **Bandi et al.** *From Detection of Individual Metastases to Classification of Lymph Node Status at the Patient Level: The CAMELYON17 Challenge.* IEEE TMI, 2019.
@@ -177,5 +176,5 @@ Full machine-readable results are written to `outputs/metrics/full_study_results
 
 ## License and data
 
-**Code license:** *TODO (for example MIT).*  
+**Code license:** *TODO 
 **Data license:** Camelyon17-WILDS is released under **CC0**; please cite the WILDS and CAMELYON17 papers above.
